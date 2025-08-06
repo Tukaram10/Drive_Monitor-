@@ -1,0 +1,48 @@
+import shutil
+import datetime
+import pywhatkit
+import configparser
+import time
+import os
+import logging
+
+# Setup logging
+log_path = os.path.join(os.path.dirname(__file__), 'drive_monitor.log')
+logging.basicConfig(
+    filename=log_path,
+    level=logging.INFO,
+    format='%(asctime)s - %(levelname)s - %(message)s'
+)
+
+# Load config
+config = configparser.ConfigParser()
+config.read(os.path.join(os.path.dirname(__file__), 'config.ini'))
+
+drive = config['WHATSAPP']['drive']
+threshold = float(config['WHATSAPP']['threshold_percent'])
+phone = config['WHATSAPP']['phone']
+message = config['WHATSAPP']['message']
+
+def check_drive_space(drive, threshold_percent):
+    total, used, free = shutil.disk_usage(drive)
+    used_percent = (used / total) * 100
+    logging.info(f"Checked drive {drive}: used {used_percent:.2f}%")
+    return used_percent >= threshold_percent
+
+def send_whatsapp_message(message, phone):
+    now = datetime.datetime.now()
+    try:
+        pywhatkit.sendwhatmsg(phone, message, now.hour, now.minute + 2)
+        logging.info(f"WhatsApp message sent to {phone}")
+    except Exception as e:
+        logging.error(f"Failed to send WhatsApp message: {e}")
+
+if __name__ == "__main__":
+    try:
+        if check_drive_space(drive, threshold):
+            logging.warning(f"Drive {drive} usage exceeded {threshold}%")
+            send_whatsapp_message(message, phone)
+        else:
+            logging.info(f"Drive {drive} is within safe limits.")
+    except Exception as e:
+        logging.error(f"Error in monitoring process: {e}")
